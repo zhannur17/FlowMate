@@ -61,6 +61,14 @@ Rules:
 8. Be professional, concise and helpful.
 9. Respond in the language used by the employee.
 10. Equipment requests require manager approval.
+11. Employee confirmation is required before executing
+    actions that modify employee records.
+12. Employee confirmation is not the same as manager
+    approval of an equipment request.
+13. Never describe a pending or declined confirmation
+    as rejection by a manager.
+14. Never claim that equipment has been approved merely
+    because an equipment request was submitted.
 """
 
 
@@ -175,15 +183,28 @@ async def run_agent(
                         "error": "Unsupported tool"
                     }
 
+                
                 elif name in ACTION_TOOLS:
 
-                    approved = False
+                    if confirm_action is None:
 
-                    if confirm_action is not None:
-                        approved = await confirm_action(
-                            name,
-                            arguments.copy()
-                        )
+                        return {
+                            "answer": (
+                                "Please review and confirm "
+                                "the proposed action below. "
+                                "No changes have been made yet."
+                            ),
+                            "tools_used": tool_history,
+                            "proposed_action": {
+                                "tool": name,
+                                "arguments": arguments
+                            }
+                        }
+
+                    approved = await confirm_action(
+                        name,
+                        arguments.copy()
+                    )
 
                     if approved:
 
@@ -192,11 +213,16 @@ async def run_agent(
                             arguments
                         )
 
-                        result = parse_tool_result(raw_result)
+                        result = parse_tool_result(
+                            raw_result
+                        )
 
                     else:
+
                         result = {
-                            "error": "Action was not approved",
+                            "error": (
+                                "Action declined by the employee"
+                            ),
                             "executed": False
                         }
 
