@@ -1,8 +1,10 @@
 
-from fastapi import FastAPI, HTTPException
+import os
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import traceback
+from backend.rate_limiter import check_rate_limit
 
 from backend.database import SessionLocal
 from backend.models import Employee, CompanyPolicy
@@ -29,12 +31,21 @@ app = FastAPI(
 )
 
 
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+]
+
+frontend_url = os.getenv("FRONTEND_URL", "").strip()
+
+if frontend_url:
+    allowed_origins.append(
+        frontend_url.rstrip("/")
+    )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"]
@@ -148,7 +159,15 @@ def policies():
 
 
 @app.post("/api/chat")
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, http_request: Request):
+
+    client_ip = (
+        http_request.client.host
+        if http_request.client
+        else "unknown"
+    )
+
+    check_rate_limit(client_ip)
 
     check_result(
         get_employee_profile(request.employee_id)
